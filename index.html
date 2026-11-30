@@ -2,7 +2,12 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<!-- 아이패드: 공유 > 홈 화면에 추가 로 열면 사파리 탭바·주소창 없이 전체화면으로 뜬다 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="IRIS 온톨로지">
 <title>IRIS · 회의 온톨로지</title>
 <style>
 :root{
@@ -15,7 +20,7 @@
 html,body{height:100%}
 body{font-family:SFKR,-apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;
   color:var(--ink);background:var(--bg);letter-spacing:-.02em;font-size:13px;-webkit-font-smoothing:antialiased;
-  display:grid;grid-template-columns:392px minmax(0,1fr);overflow:hidden}
+  display:grid;grid-template-columns:392px minmax(0,1fr);overflow:hidden;touch-action:manipulation;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 button,input{font:inherit;color:inherit;letter-spacing:inherit;border:0;background:none}
 button{cursor:pointer}
 [hidden]{display:none!important}
@@ -1028,12 +1033,24 @@ function frame() {
 /* ================= 3. 조작 ================= */
 let drag = null;
 cv.addEventListener('contextmenu', e => e.preventDefault());
+/* 두 손가락 — 벌리면 가까이, 오므리면 멀리. 손가락이 둘이면 회전은 멈춘다 */
+const PT = new Map(); let pinch = 0;
+const span = () => { const [a, b] = [...PT.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 cv.addEventListener('pointerdown', e => {
+  PT.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (PT.size === 2) { drag = null; pinch = span(); return; }
+  if (PT.size > 2) return;
   drag = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch, moved: false,
     pan: e.button === 1 || e.button === 2 || e.shiftKey,      /* 오른쪽·가운데 끌기 또는 shift — 시점을 옮긴다 */
     tx: cam.tx, ty: cam.ty, tz: cam.tz };
   cv.setPointerCapture(e.pointerId); cv.classList.add('drag'); camTo = null; orbitOff(); stopTour(); lastInput = performance.now(); });
 cv.addEventListener('pointermove', e => {
+  if (PT.has(e.pointerId)) PT.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (PT.size === 2) {
+    const d = span(); if (!pinch || !d) { pinch = d; return; }
+    cam.dist = Math.max(220, Math.min(3600, cam.dist * pinch / d));
+    pinch = d; camTo = null; orbitOff(); stopTour(); lastInput = performance.now(); return;
+  }
   if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
     lastInput = performance.now();
@@ -1047,8 +1064,11 @@ cv.addEventListener('pointermove', e => {
   const r = cv.getBoundingClientRect(); hover = pick(e.clientX - r.left, e.clientY - r.top);
   cv.style.cursor = hover ? 'pointer' : '';
 });
+cv.addEventListener('pointercancel', e => { PT.delete(e.pointerId); pinch = 0; drag = null; });
 cv.addEventListener('pointerup', e => {
+  PT.delete(e.pointerId); if (PT.size < 2) pinch = 0;
   cv.classList.remove('drag');
+  if (PT.size) { drag = null; return; }
   if (drag && !drag.moved) { const r = cv.getBoundingClientRect(); const n = pick(e.clientX - r.left, e.clientY - r.top);
     n ? focusNode(n) : clearFocus(); }
   drag = null;
@@ -2243,6 +2263,25 @@ requestAnimationFrame(frame);
   /* 처음 들어오면 영상부터 — 아무도 건드리지 않아도 혼자 시작한다.
      로딩 중에 누가 이미 만졌으면(lastInput 이 찍혔으면) 가만히 둔다 */
   else setTimeout(() => { if (!lastInput) demoOn(); }, ready); }
+
+/* ── 아이패드: 홈 화면에 추가하지 않아도 전체화면 ─────────────────
+   사파리 탭바·주소창은 전체화면 API 로만 숨길 수 있고, 그 호출은 터치 안에서만 받아 준다.
+   그래서 화면을 건드릴 때마다 전체화면이 아니면 다시 건다 — 관람객이 빠져나와도 바로 돌아온다.
+   전시 웹 안의 iframe 으로 열렸을 땐 건드리지 않는다(거기선 바깥이 이미 전체화면). */
+if (window.top === window.self && !navigator.standalone && matchMedia('(pointer: coarse)').matches)
+  addEventListener('pointerdown', () => {
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    const el = document.documentElement, go = el.requestFullscreen || el.webkitRequestFullscreen;
+    try { const r = go && go.call(el); r && r.catch && r.catch(() => {}); } catch (e) {}
+  }, { capture: true });
+
+/* ── 화면(UI) 확대는 잠근다 — 맵만 확대된다 ──────────────────────
+   사파리 두 손가락 확대(gesture*)와 트랙패드 ctrl+휠 을 막는다.
+   맵 위 두 손가락은 아래 pinch 가 따로 받아서 카메라 거리로 쓴다. */
+['gesturestart', 'gesturechange', 'gestureend'].forEach(ev =>
+  addEventListener(ev, e => e.preventDefault(), { passive: false }));
+addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false, capture: true });
+addEventListener('dblclick', e => { if (e.target !== cv) e.preventDefault(); }, { passive: false });
 </script>
 </body>
 </html>
