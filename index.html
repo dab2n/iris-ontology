@@ -1647,6 +1647,12 @@ const SHOW = [
     go: () => { setView('all'); demoAsk('최종 시안과 그 시안을 고른 이유가 뭐야?'); } },
   { ms: 7500, say: ['이제 여러분들이 체험해 볼 차례입니다'],
     go: () => { bare(true); clearFocus(); dimTo = 0; wideShot(.70); setTimeout(orbitOn, 900); } },
+  /* 한 바퀴를 맺는 자리 — 웹에 처음 들어왔을 때 그 카메라로 돌아가 화면을 눌러 두고 권한다.
+     3초만 서 있다가 처음 장면으로 넘어간다. 그 사이 누가 만지면 평소처럼 웹이 된다 */
+  { ms: 3000, say: ['화면을 자유롭게 돌려 확인해 보세요'],
+    go: () => { stopTour(); clearFocus(); bare(true); setView('all'); orbitOff();
+      home.yaw = .52; camTo = { ...home }; cinema(900, 700);
+      dimTo = .66; } },
 ];
 let showT = 0, capT = 0, sceneAt = 0;
 const inDemo = () => document.body.classList.contains('demo');
