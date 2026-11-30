@@ -132,9 +132,9 @@ button{cursor:pointer}
 @media (prefers-reduced-motion:reduce){.steps:after,.skel i{animation:none}}
 
 /* ── 오른쪽: AI 내부 관계 구조 ───────────────────── */
-/* 보이는 바탕은 캔버스가 매 프레임 칠한다(draw 안의 lg). 이 값은 캔버스가 첫 칠을 하기 전 한 순간용이라
-   캔버스와 같은 하늘색으로 맞춰 둔다 — 색을 바꿀 땐 둘을 같이 바꾼다 */
-.stage{position:relative;background:linear-gradient(135deg,#7CC0F5 0%,#58ADEF 52%,#ABD6F7 100%);
+/* 보이는 바탕은 캔버스가 매 프레임 칠한다(draw 안의 bg). 이 값은 캔버스가 첫 칠을 하기 전 한 순간용이라
+   캔버스와 같은 색으로 맞춰 둔다 — 색을 바꿀 땐 둘을 같이 바꾼다 */
+.stage{position:relative;background:linear-gradient(180deg,#4a86ef 0%,#7fa9f4 52%,#cfe0f8 100%);
   min-width:0;overflow:hidden}
 /* 아래쪽을 살짝 눌러 둔다 — 검색바가 바탕에서 떠 보이게 */
 .stage:after{content:'';position:absolute;left:0;right:0;bottom:0;height:32%;z-index:1;pointer-events:none;
@@ -857,13 +857,11 @@ function frame() {
 
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.globalCompositeOperation = 'source-over';
-  /* 바탕 — 가운데가 밝은 타원 그라디언트 (피그마 708:5355) */
-  const lg = ctx.createLinearGradient(0, 0, CW, CH);
-  /* (11-30) 위쪽만 진하면 어두워 보여서 위아래 차이를 없앴다. 대신 전체를 한 단계 짙게 —
-     어느 쪽이 어둡다는 느낌 없이 파랑이 돈다. 더 짙게/연하게는 이 여섯 값만 같이 올리고 내리면 된다 */
-  lg.addColorStop(0, '#7CC0F5'); lg.addColorStop(.30, '#63B3F1'); lg.addColorStop(.52, '#58ADEF');
-  lg.addColorStop(.76, '#6CB7F1'); lg.addColorStop(.90, '#90C9F4'); lg.addColorStop(1, '#ABD6F7');
-  ctx.fillStyle = lg; ctx.fillRect(0, 0, CW, CH);
+  /* 바탕 — 위는 짙은 하늘, 아래로 갈수록 옅어진다 (Iris 컨셉).
+     전시 때 쓰던 세 단계 그대로다. 11-30 에 하늘색으로 밝혔다가 되돌렸다 — 다시 건드리지 말 것 */
+  const bg = ctx.createLinearGradient(0, 0, 0, CH);
+  bg.addColorStop(0, '#4a86ef'); bg.addColorStop(.52, '#7fa9f4'); bg.addColorStop(1, '#cfe0f8');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, CW, CH);
   ctx.save();                                                        /* 로고 자리에 옅은 빛 한 겹 */
   ctx.translate(CW / 2, CY); ctx.scale(1, (CH * .62) / (CW * .70));
   const gl = ctx.createRadialGradient(0, 0, 0, 0, 0, CW * .70);
