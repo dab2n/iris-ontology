@@ -882,7 +882,11 @@ function frame() {
   /* 바탕 — 위는 짙은 하늘, 아래로 갈수록 옅어진다 (Iris 컨셉).
      전시 때 쓰던 세 단계 그대로다. 11-30 에 하늘색으로 밝혔다가 되돌렸다 — 다시 건드리지 말 것 */
   const bg = ctx.createLinearGradient(0, 0, 0, CH);
+  if (/[?&]bg=light\b/.test(location.search)) {   /* 전시 웹(Iris_Exhibitionweb)에서 열 때만 — 위쪽 짙은 파랑이 검게 보인다는 지적. 기본값(아래 파랑)은 그대로 */
+    bg.addColorStop(0, '#B3DEFF'); bg.addColorStop(.52, '#9CD6FD'); bg.addColorStop(1, '#D6ECFB');
+  } else {
   bg.addColorStop(0, '#4a86ef'); bg.addColorStop(.52, '#7fa9f4'); bg.addColorStop(1, '#cfe0f8');
+  }
   ctx.fillStyle = bg; ctx.fillRect(0, 0, CW, CH);
   ctx.save();                                                        /* 로고 자리에 옅은 빛 한 겹 */
   ctx.translate(CW / 2, CY); ctx.scale(1, (CH * .62) / (CW * .70));
