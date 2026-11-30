@@ -132,7 +132,9 @@ button{cursor:pointer}
 @media (prefers-reduced-motion:reduce){.steps:after,.skel i{animation:none}}
 
 /* ── 오른쪽: AI 내부 관계 구조 ───────────────────── */
-.stage{position:relative;background:radial-gradient(ellipse 100% 95% at 50% 45%,#5B9CDD 0%,#5B9CDD 32%,#94BCE5 52%,#B3DBF0 74%,#DEF5FC 85%,#E7EEF2 95%,#FFFFFF 100%);
+/* 보이는 바탕은 캔버스가 매 프레임 칠한다(draw 안의 lg). 이 값은 캔버스가 첫 칠을 하기 전 한 순간용이라
+   캔버스와 같은 하늘색으로 맞춰 둔다 — 색을 바꿀 땐 둘을 같이 바꾼다 */
+.stage{position:relative;background:linear-gradient(135deg,#7CC0F5 0%,#58ADEF 52%,#ABD6F7 100%);
   min-width:0;overflow:hidden}
 /* 아래쪽을 살짝 눌러 둔다 — 검색바가 바탕에서 떠 보이게 */
 .stage:after{content:'';position:absolute;left:0;right:0;bottom:0;height:32%;z-index:1;pointer-events:none;
@@ -857,9 +859,10 @@ function frame() {
   ctx.globalCompositeOperation = 'source-over';
   /* 바탕 — 가운데가 밝은 타원 그라디언트 (피그마 708:5355) */
   const lg = ctx.createLinearGradient(0, 0, CW, CH);
-  /* (11-30) 위쪽이 진한 파랑으로 깔려 어두워 보인다는 지적 → 전시 화면 녹화와 같은 밝은 하늘색 */
-  lg.addColorStop(0, '#B3DEFF'); lg.addColorStop(.30, '#A2D8FE'); lg.addColorStop(.52, '#9CD6FD');
-  lg.addColorStop(.76, '#AEDBFC'); lg.addColorStop(.90, '#C6E6FB'); lg.addColorStop(1, '#D6ECFB');
+  /* (11-30) 위쪽만 진하면 어두워 보여서 위아래 차이를 없앴다. 대신 전체를 한 단계 짙게 —
+     어느 쪽이 어둡다는 느낌 없이 파랑이 돈다. 더 짙게/연하게는 이 여섯 값만 같이 올리고 내리면 된다 */
+  lg.addColorStop(0, '#7CC0F5'); lg.addColorStop(.30, '#63B3F1'); lg.addColorStop(.52, '#58ADEF');
+  lg.addColorStop(.76, '#6CB7F1'); lg.addColorStop(.90, '#90C9F4'); lg.addColorStop(1, '#ABD6F7');
   ctx.fillStyle = lg; ctx.fillRect(0, 0, CW, CH);
   ctx.save();                                                        /* 로고 자리에 옅은 빛 한 겹 */
   ctx.translate(CW / 2, CY); ctx.scale(1, (CH * .62) / (CW * .70));
@@ -1079,7 +1082,7 @@ function fitAll() {
   const need = R * FOCAL / .40;                       /* 반지름이 화면 반쪽 안에 들어오는 거리 */
   camTo = { tx: HC.x, ty: HC.y, tz: HC.z, dist: Math.max(420, Math.min(3600, need)), yaw: 0.52, pitch: -0.2 };
 }
-cv.addEventListener('dblclick', () => { if (fsDbl) return; cancelQuery(); clearFocus(); home.yaw = 0.52; fitAll(); });
+cv.addEventListener('dblclick', () => { cancelQuery(); clearFocus(); home.yaw = 0.52; fitAll(); });
 function pick(x, y) {
   let best = null, bd = 1e9;
   NODES.forEach(n => { if (!n.p) return; const d = Math.hypot(n.p.x - x, n.p.y - y), rr = Math.max(10, n.r * n.p.s * 3.4);
@@ -2261,25 +2264,45 @@ requestAnimationFrame(frame);
 /* ── 아이패드: 홈 화면에 추가하지 않아도 전체화면 ─────────────────
    사파리 탭바·주소창은 전체화면 API 로만 숨길 수 있고, 그 호출은 터치 안에서만 받아 준다.
    전시 웹 안의 iframe 으로 열렸을 땐 건드리지 않는다(거기선 바깥이 이미 전체화면).
-   한 번 탭 = 전체화면 잠금 유지. 빠져나가도 다음 탭에 다시 걸린다.
-   두 번 탭 = 잠금을 풀고 전체화면에서 나온다 — 사파리 상단 탭·주소창이 보인다(닫기 버튼 없이).
-   다시 두 번 탭하면 잠금으로 돌아온다. */
-let fsLock = true, fsTap = 0, fsX = 0, fsY = 0, fsDbl = false;
+   관람객이 어떻게 만지든 전체화면은 풀리지 않는다 — 탭·두 번 탭 모두 그냥 지나간다.
+   푸는 길은 하나. 화면 맨 위에서 아래로 쓸어내리면 ✕ 단추가 내려오고, 그걸 눌러야 나간다.
+   5초 안 누르면 단추는 도로 올라가고 잠금은 그대로다.
+   나온 뒤 다시 쓸어내리면 같은 자리에 ⤢ 가 뜬다 — 누르면 전체화면으로 돌아가며 다시 잠긴다. */
+let fsLock = true, fsSw = null;
 const fsOn = () => document.fullscreenElement || document.webkitFullscreenElement;
-if (window.top === window.self && !navigator.standalone && matchMedia('(pointer: coarse)').matches)
+const fsGo = () => { const el = document.documentElement, go = el.requestFullscreen || el.webkitRequestFullscreen;
+  try { const r = go && go.call(el); r && r.catch && r.catch(() => {}); } catch (err) {} };
+if (window.top === window.self && !navigator.standalone && matchMedia('(pointer: coarse)').matches) {
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.id = 'fsx'; btn.setAttribute('aria-label', '전체화면 끄기');
+  btn.style.cssText = 'position:fixed;left:50%;top:72px;z-index:99;width:46px;height:46px;border:0;border-radius:50%;' +   /* 위쪽 보기 전환 단추를 피해 그 아래로 */
+    'background:rgba(255,255,255,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);' +
+    'box-shadow:0 6px 22px rgba(12,46,92,.22);color:#17305c;font:400 19px/1 var(--mono);cursor:pointer;' +
+    'transition:transform .24s cubic-bezier(.22,1,.36,1),opacity .24s';
+  let away;
+  const hide = () => { btn.style.transform = 'translate(-50%,-280%)'; btn.style.opacity = '0';
+    btn.style.pointerEvents = 'none'; clearTimeout(away); };
+  const peek = () => { btn.textContent = fsOn() ? '✕' : '⤢';
+    btn.style.transform = 'translate(-50%,0)'; btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
+    clearTimeout(away); away = setTimeout(hide, 5000); };
+  hide(); document.body.appendChild(btn);
+  btn.addEventListener('pointerdown', e => e.stopPropagation(), { capture: true });
+  btn.addEventListener('click', e => {
+    e.stopPropagation(); hide();
+    if (fsOn()) { fsLock = false; try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (err) {} }
+    else { fsLock = true; fsGo(); }
+  });
+
   addEventListener('pointerdown', e => {
-    const now = performance.now();
-    const dbl = now - fsTap < 320 && Math.hypot(e.clientX - fsX, e.clientY - fsY) < 40;
-    fsTap = dbl ? 0 : now; fsX = e.clientX; fsY = e.clientY;
-    if (dbl) {
-      fsDbl = true; setTimeout(() => { fsDbl = false; }, 700);   /* 맵의 '두 번 눌러 초기화' 는 건너뛴다 */
-      fsLock = !fsOn();
-      if (!fsLock) try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (err) {}
-    }
-    if (!fsLock || fsOn()) return;
-    const el = document.documentElement, go = el.requestFullscreen || el.webkitRequestFullscreen;
-    try { const r = go && go.call(el); r && r.catch && r.catch(() => {}); } catch (err) {}
+    fsSw = e.clientY <= 90 ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;   /* 맨 위에서 시작한 손가락만 지켜본다 */
+    if (fsLock && !fsOn()) fsGo();
   }, { capture: true });
+  addEventListener('pointermove', e => {
+    if (!fsSw || e.pointerId !== fsSw.id) return;
+    if (e.clientY - fsSw.y > 90 && Math.abs(e.clientX - fsSw.x) < 110) { fsSw = null; peek(); }   /* 아래로 90px */
+  }, { capture: true, passive: true });
+  ['pointerup', 'pointercancel'].forEach(ev => addEventListener(ev, () => { fsSw = null; }, { capture: true }));
+}
 
 /* ── 화면(UI) 확대는 잠근다 — 맵만 확대된다 ──────────────────────
    사파리 두 손가락 확대(gesture*)와 트랙패드 ctrl+휠 을 막는다.
