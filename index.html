@@ -503,11 +503,6 @@ body.bare .hint{opacity:0;pointer-events:none;transition:opacity .25s}
 
 <main class="stage" id="stage">
   <canvas id="cv"></canvas>
-  <div class="axes">
-    <div id="ax-x"><button type="button" data-tour="x"><b>X</b> 회의 시간 →<small>누르면 회의 순서대로 훑어요</small></button></div>
-    <div id="ax-y"><button type="button" data-tour="y"><b>Y</b> 정보 역할 ↑<small>근거 · 쟁점 · 주장 · 결론 · 업무</small></button></div>
-    <div id="ax-z"><button type="button" data-tour="z"><b>Z</b> 관계 밀도<small>많이 엮인 것일수록 앞으로</small></button></div>
-  </div>
   <div class="tourcap" id="tourcap"></div>
   <div class="legend">
     <span>Evidence · Discussion <i style="background:#cfe4ff"></i></span>
@@ -518,7 +513,6 @@ body.bare .hint{opacity:0;pointer-events:none;transition:opacity .25s}
     <span>점선 · 맥락에서 추론 <i class="ln d"></i></span>
   </div>
   <div class="hint">drag 회전 · shift+drag 이동 · wheel 확대 · dblclick 초기화 · X/Y/Z 키 축 훑기 · H 패널</div>
-  <button class="dsgn" id="dopen2" type="button">이 맵은 뭔가요?</button>
   <button class="ptab" id="popen" type="button" title="답변 패널 열기 (H)"><i>▶</i><span>답변</span></button>
   <div class="ask">
     <div class="eg" id="eg"></div>
@@ -2239,7 +2233,6 @@ function bare(on) {
   requestAnimationFrame(resize);
   setTimeout(resize, 260);
 }
-$('#dopen2').onclick = openDesign;
 document.querySelectorAll('.axes button').forEach(b => { b.onclick = () => startTour(b.dataset.tour); });
 $('#viewbar').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setView(b.dataset.view); });
 addEventListener('keydown', e => {
