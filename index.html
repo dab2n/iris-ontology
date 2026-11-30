@@ -482,6 +482,28 @@ body.bare .hint{opacity:0;pointer-events:none;transition:opacity .25s}
 .entity-tabs{display:flex;gap:6px;margin:7px 12px 0}.entity-tabs button{flex:1;border:1px solid var(--line);background:white;border-radius:5px;padding:7px;font-size:11px;color:var(--ink2)}.entity-tabs button.on{background:#e3e8f4;border-color:#8aa0e6}.entity-tabs b{font:500 10px var(--mono);color:var(--dim)}.person-meta{margin-top:10px;background:#eef1f7;padding:10px;border-radius:6px;line-height:1.8;font-size:12px}.person-meta small{color:var(--dim)}.inspect-graph{margin-top:12px;border:1px solid var(--line);background:#edf1fa;border-radius:5px;padding:8px 10px;color:var(--blue);font-size:12px}.graph-example{margin-top:14px}.example-nodes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.example-nodes button{background:#edf1fa;border:1px solid var(--line);border-radius:6px;padding:9px 12px;text-align:left;font-size:12px}.example-nodes span{display:block;color:var(--dim);font-size:10px;margin-bottom:4px}.flow-phases{grid-template-columns:4fr 1fr}.logic-card{padding:20px 16px}.logic-card p{margin-bottom:14px}.logic-example{color:#5d6b83}.logic-card h4{font-size:14px}.journey .step-head h3{font-size:15px}
 @media(min-width:1101px){.journey>li{grid-template-rows:72px 1fr 1fr 1fr 18px 92px 54px}.logic-card{min-height:255px}}
 @media(max-width:760px){.flow-phases{grid-template-columns:1fr}}
+
+/* ── 아이패드(11인치 전후) — 조작 UI 만 한 단계 크게 ──────────────────────
+   손가락으로 누르고, 모니터보다 멀리 두고 보는 화면이다. 맵·자막·설계 보기는 그대로 두고
+   맵 위에 떠 있는 단추와 글자만 키운다. 손가락이 아닌 기기(마우스)에서는 바뀌지 않는다 */
+@media (pointer: coarse) and (min-width:820px) and (max-width:1400px){
+  .viewbar{gap:4px;padding:4px;border-radius:18px;font-size:11.5px}
+  .viewbar button{height:30px;padding:0 15px;border-radius:15px}
+  .axes{width:240px;padding:5px;border-radius:16px;font-size:11.5px}
+  .axes button{padding:6px 11px 7px;border-radius:12px}
+  .axes button small{font-size:10.5px}
+  .legend{font-size:11.5px;gap:5px}
+  .legend i{width:7px;height:7px}
+  .legend .ln{width:21px}
+  .tourcap{top:64px;padding:9px 18px;border-radius:19px;font-size:12.5px}
+  .eg button{height:34px;padding:0 16px;font-size:14px}
+  .field{height:54px;border-radius:27px;padding:0 10px 0 18px}
+  .field input{font-size:16px}          /* 16px 밑이면 사파리가 입력할 때 화면을 확대한다 */
+  .field button{height:38px;padding:0 17px;border-radius:19px;font-size:13px}
+  .ptab{padding:16px 9px;font-size:13.5px}
+  .bare-btn{height:34px;padding:0 14px;border-radius:17px;font-size:12px}
+  .hint{font-size:11.5px}
+}
 </style>
 </head>
 <body>
