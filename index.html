@@ -2290,9 +2290,9 @@ requestAnimationFrame(frame);
 /* ── 아이패드: 홈 화면에 추가하지 않아도 전체화면 ─────────────────
    사파리 탭바·주소창은 전체화면 API 로만 숨길 수 있고, 그 호출은 터치 안에서만 받아 준다.
    전시 웹 안의 iframe 으로 열렸을 땐 건드리지 않는다(거기선 바깥이 이미 전체화면).
-   관람객이 어떻게 만지든 전체화면은 풀리지 않는다 — 탭·두 번 탭 모두 그냥 지나간다.
-   푸는 길은 하나. 화면 맨 위에서 아래로 쓸어내리면 ✕ 단추가 내려오고, 그걸 눌러야 나간다.
-   5초 안 누르면 단추는 도로 올라가고 잠금은 그대로다.
+   관람객이 어떻게 만지든 전체화면은 풀리지 않는다 — 탭·두 번 탭·맵 돌리기 모두 그냥 지나간다.
+   푸는 길은 하나. 화면 맨 위 끝(40px)을 잡고 아래로 쭉(160px) 당겨야 ✕ 단추가 내려오고, 그걸 눌러야 나간다.
+   5초 안 누르거나 다른 데를 만지면 단추는 도로 올라가고 잠금은 그대로다.
    나온 뒤 다시 쓸어내리면 같은 자리에 ⤢ 가 뜬다 — 누르면 전체화면으로 돌아가며 다시 잠긴다. */
 let fsLock = true, fsSw = null;
 const fsOn = () => document.fullscreenElement || document.webkitFullscreenElement;
@@ -2319,15 +2319,27 @@ if (window.top === window.self && !navigator.standalone && matchMedia('(pointer:
     else { fsLock = true; fsGo(); }
   });
 
+  /* 단추가 나오는 조건 — 넷을 다 만족해야 한다. 맵을 돌리다 걸리면 안 되니 일부러 까다롭게 둔다.
+     ① 화면 맨 위 40px 안에서 시작  ② 아래로 160px 이상  ③ 좌우로는 60px 안  ④ 1.2초 안에 끝까지
+     손가락이 둘이면(맵 확대) 아예 보지 않는다 */
+  const EDGE = 40, PULL = 160, SIDE = 60, SPAN = 1200;
+  let down = 0;
   addEventListener('pointerdown', e => {
-    fsSw = e.clientY <= 90 ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;   /* 맨 위에서 시작한 손가락만 지켜본다 */
+    down++;
+    fsSw = (down === 1 && e.clientY <= EDGE) ? { x: e.clientX, y: e.clientY, id: e.pointerId, t: performance.now() } : null;
+    if (down > 1) fsSw = null;
+    if (btn.style.opacity === '1' && e.target !== btn) hide();   /* 떠 있는 단추는 다른 데를 만지면 바로 걷는다 */
     if (fsLock && !fsOn()) fsGo();
   }, { capture: true });
   addEventListener('pointermove', e => {
     if (!fsSw || e.pointerId !== fsSw.id) return;
-    if (e.clientY - fsSw.y > 90 && Math.abs(e.clientX - fsSw.x) < 110) { fsSw = null; peek(); }   /* 아래로 90px */
+    const dy = e.clientY - fsSw.y, dx = Math.abs(e.clientX - fsSw.x);
+    if (dx > SIDE || performance.now() - fsSw.t > SPAN) { fsSw = null; return; }   /* 옆으로 새거나 느리면 접는다 */
+    if (dy >= PULL) { fsSw = null; peek(); }
   }, { capture: true, passive: true });
-  ['pointerup', 'pointercancel'].forEach(ev => addEventListener(ev, () => { fsSw = null; }, { capture: true }));
+  ['pointerup', 'pointercancel'].forEach(ev => addEventListener(ev, () => {
+    fsSw = null; down = Math.max(0, down - 1);
+  }, { capture: true }));
 }
 
 /* ── 화면(UI) 확대는 잠근다 — 맵만 확대된다 ──────────────────────
