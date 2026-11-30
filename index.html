@@ -1084,7 +1084,7 @@ function fitAll() {
   const need = R * FOCAL / .40;                       /* 반지름이 화면 반쪽 안에 들어오는 거리 */
   camTo = { tx: HC.x, ty: HC.y, tz: HC.z, dist: Math.max(420, Math.min(3600, need)), yaw: 0.52, pitch: -0.2 };
 }
-cv.addEventListener('dblclick', () => { cancelQuery(); clearFocus(); home.yaw = 0.52; fitAll(); });
+cv.addEventListener('dblclick', () => { if (fsDbl) return; cancelQuery(); clearFocus(); home.yaw = 0.52; fitAll(); });
 function pick(x, y) {
   let best = null, bd = 1e9;
   NODES.forEach(n => { if (!n.p) return; const d = Math.hypot(n.p.x - x, n.p.y - y), rr = Math.max(10, n.r * n.p.s * 3.4);
@@ -2266,13 +2266,25 @@ requestAnimationFrame(frame);
 
 /* ── 아이패드: 홈 화면에 추가하지 않아도 전체화면 ─────────────────
    사파리 탭바·주소창은 전체화면 API 로만 숨길 수 있고, 그 호출은 터치 안에서만 받아 준다.
-   그래서 화면을 건드릴 때마다 전체화면이 아니면 다시 건다 — 관람객이 빠져나와도 바로 돌아온다.
-   전시 웹 안의 iframe 으로 열렸을 땐 건드리지 않는다(거기선 바깥이 이미 전체화면). */
+   전시 웹 안의 iframe 으로 열렸을 땐 건드리지 않는다(거기선 바깥이 이미 전체화면).
+   한 번 탭 = 전체화면 잠금 유지. 빠져나가도 다음 탭에 다시 걸린다.
+   두 번 탭 = 잠금을 풀고 전체화면에서 나온다 — 사파리 상단 탭·주소창이 보인다(닫기 버튼 없이).
+   다시 두 번 탭하면 잠금으로 돌아온다. */
+let fsLock = true, fsTap = 0, fsX = 0, fsY = 0, fsDbl = false;
+const fsOn = () => document.fullscreenElement || document.webkitFullscreenElement;
 if (window.top === window.self && !navigator.standalone && matchMedia('(pointer: coarse)').matches)
-  addEventListener('pointerdown', () => {
-    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+  addEventListener('pointerdown', e => {
+    const now = performance.now();
+    const dbl = now - fsTap < 320 && Math.hypot(e.clientX - fsX, e.clientY - fsY) < 40;
+    fsTap = dbl ? 0 : now; fsX = e.clientX; fsY = e.clientY;
+    if (dbl) {
+      fsDbl = true; setTimeout(() => { fsDbl = false; }, 700);   /* 맵의 '두 번 눌러 초기화' 는 건너뛴다 */
+      fsLock = !fsOn();
+      if (!fsLock) try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (err) {}
+    }
+    if (!fsLock || fsOn()) return;
     const el = document.documentElement, go = el.requestFullscreen || el.webkitRequestFullscreen;
-    try { const r = go && go.call(el); r && r.catch && r.catch(() => {}); } catch (e) {}
+    try { const r = go && go.call(el); r && r.catch && r.catch(() => {}); } catch (err) {}
   }, { capture: true });
 
 /* ── 화면(UI) 확대는 잠근다 — 맵만 확대된다 ──────────────────────
