@@ -857,8 +857,9 @@ function frame() {
   ctx.globalCompositeOperation = 'source-over';
   /* 바탕 — 가운데가 밝은 타원 그라디언트 (피그마 708:5355) */
   const lg = ctx.createLinearGradient(0, 0, CW, CH);
-  lg.addColorStop(0, '#3D7ADD'); lg.addColorStop(.26, '#5287E1'); lg.addColorStop(.52, '#7AA6EA');
-  lg.addColorStop(.76, '#A7D3F6'); lg.addColorStop(.90, '#C9EEF8'); lg.addColorStop(1, '#DCEFF9');
+  /* (11-30) 위쪽이 진한 파랑으로 깔려 어두워 보인다는 지적 → 전시 화면 녹화와 같은 밝은 하늘색 */
+  lg.addColorStop(0, '#B3DEFF'); lg.addColorStop(.30, '#A2D8FE'); lg.addColorStop(.52, '#9CD6FD');
+  lg.addColorStop(.76, '#AEDBFC'); lg.addColorStop(.90, '#C6E6FB'); lg.addColorStop(1, '#D6ECFB');
   ctx.fillStyle = lg; ctx.fillRect(0, 0, CW, CH);
   ctx.save();                                                        /* 로고 자리에 옅은 빛 한 겹 */
   ctx.translate(CW / 2, CY); ctx.scale(1, (CH * .62) / (CW * .70));
