@@ -2322,7 +2322,7 @@ if (window.top === window.self && !navigator.standalone && matchMedia('(pointer:
   /* 단추가 나오는 조건 — 넷을 다 만족해야 한다. 맵을 돌리다 걸리면 안 되니 일부러 까다롭게 둔다.
      ① 화면 맨 위 40px 안에서 시작  ② 아래로 160px 이상  ③ 좌우로는 60px 안  ④ 1.2초 안에 끝까지
      손가락이 둘이면(맵 확대) 아예 보지 않는다 */
-  const EDGE = 40, PULL = 160, SIDE = 60, SPAN = 1200;
+  const EDGE = 32, PULL = 180, SIDE = 50, SPAN = 1200;
   let down = 0;
   addEventListener('pointerdown', e => {
     down++;
@@ -2339,7 +2339,17 @@ if (window.top === window.self && !navigator.standalone && matchMedia('(pointer:
   }, { capture: true, passive: true });
   ['pointerup', 'pointercancel'].forEach(ev => addEventListener(ev, () => {
     fsSw = null; down = Math.max(0, down - 1);
+    if (fsLock && !fsOn()) fsGo();          /* 손을 뗄 때 다시 잠근다 — 손가락 안이라 사파리가 받아 준다 */
   }, { capture: true }));
+  /* 사파리는 아래로 쓸면 제 조작부(탭바·주소창)를 내리면서 전체화면을 끊는다. 그건 페이지가 막지 못한다.
+     대신 끊기는 즉시 도로 들어간다 — 잠금이 풀린 건 ✕ 를 눌렀을 때뿐이다.
+     터치 밖이라 거절당할 수도 있어서, 바로 다음 손길(위 pointerdown · pointerup)에도 한 번 더 건다 */
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev =>
+    addEventListener(ev, () => {
+      if (fsLock && !fsOn()) fsGo();
+      if (btn.style.opacity === '1') btn.textContent = fsOn() ? '✕' : '⤢';   /* 떠 있는 동안 상태가 바뀌면 얼굴도 바꾼다 */
+    }));
+  addEventListener('touchend', () => { if (fsLock && !fsOn()) fsGo(); }, { capture: true, passive: true });
 }
 
 /* ── 화면(UI) 확대는 잠근다 — 맵만 확대된다 ──────────────────────
