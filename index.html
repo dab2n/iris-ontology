@@ -2319,26 +2319,27 @@ if (window.top === window.self && !navigator.standalone && matchMedia('(pointer:
     else { fsLock = true; fsGo(); }
   });
 
-  /* 단추가 나오는 조건 — 넷을 다 만족해야 한다. 맵을 돌리다 걸리면 안 되니 일부러 까다롭게 둔다.
-     ① 화면 맨 위 40px 안에서 시작  ② 아래로 160px 이상  ③ 좌우로는 60px 안  ④ 1.2초 안에 끝까지
-     손가락이 둘이면(맵 확대) 아예 보지 않는다 */
-  const EDGE = 32, PULL = 180, SIDE = 50, SPAN = 1200;
-  let down = 0;
+  /* 단추가 나오는 조건 — 다섯을 다 만족해야 한다. 맵을 돌리다 걸리면 안 되니 일부러 까다롭게 둔다.
+     ① 화면 맨 위 24px 안에서 시작  ② 아래로 200px 이상  ③ 좌우로는 44px 안
+     ④ 0.12~0.7초 안에 (꾹 눌렀다 내리는 건 치지 않는다)  ⑤ 그때 화면에 닿은 손가락이 하나뿐 */
+  const EDGE = 24, PULL = 200, SIDE = 44, SPAN = 700, HOLD = 120;
+  const LIVE = new Set();                   /* 지금 화면에 닿아 있는 손가락. 세는 값이 어긋나지 않게 집합으로 둔다 */
   addEventListener('pointerdown', e => {
-    down++;
-    fsSw = (down === 1 && e.clientY <= EDGE) ? { x: e.clientX, y: e.clientY, id: e.pointerId, t: performance.now() } : null;
-    if (down > 1) fsSw = null;
+    LIVE.add(e.pointerId);
+    fsSw = (LIVE.size === 1 && e.clientY <= EDGE)
+      ? { x: e.clientX, y: e.clientY, id: e.pointerId, t: performance.now() } : null;
     if (btn.style.opacity === '1' && e.target !== btn) hide();   /* 떠 있는 단추는 다른 데를 만지면 바로 걷는다 */
     if (fsLock && !fsOn()) fsGo();
   }, { capture: true });
   addEventListener('pointermove', e => {
     if (!fsSw || e.pointerId !== fsSw.id) return;
-    const dy = e.clientY - fsSw.y, dx = Math.abs(e.clientX - fsSw.x);
-    if (dx > SIDE || performance.now() - fsSw.t > SPAN) { fsSw = null; return; }   /* 옆으로 새거나 느리면 접는다 */
-    if (dy >= PULL) { fsSw = null; peek(); }
+    if (LIVE.size > 1) { fsSw = null; return; }                  /* 손가락이 둘이 되면 접는다 */
+    const dy = e.clientY - fsSw.y, dx = Math.abs(e.clientX - fsSw.x), dt = performance.now() - fsSw.t;
+    if (dx > SIDE || dt > SPAN) { fsSw = null; return; }          /* 옆으로 새거나 느리면 접는다 */
+    if (dy >= PULL && dt >= HOLD) { fsSw = null; peek(); }
   }, { capture: true, passive: true });
-  ['pointerup', 'pointercancel'].forEach(ev => addEventListener(ev, () => {
-    fsSw = null; down = Math.max(0, down - 1);
+  ['pointerup', 'pointercancel'].forEach(ev => addEventListener(ev, e => {
+    LIVE.delete(e.pointerId); fsSw = null;
     if (fsLock && !fsOn()) fsGo();          /* 손을 뗄 때 다시 잠근다 — 손가락 안이라 사파리가 받아 준다 */
   }, { capture: true }));
   /* 사파리는 아래로 쓸면 제 조작부(탭바·주소창)를 내리면서 전체화면을 끊는다. 그건 페이지가 막지 못한다.
